@@ -1,7 +1,6 @@
 
 
 const axios = require("axios");
-const cheerio = require("cheerio");
 const { getCache, setCache } = require("../utils/cache");
 
 async function getGoogleMetrics(symbol) {
@@ -10,15 +9,34 @@ async function getGoogleMetrics(symbol) {
 
   if (cached) return cached;
 
-  
-  const metrics = {
-    peRatio: null,
-    earnings: null,
-  };
+  try {
+    const url = `https://query1.finance.yahoo.com/v10/finance/quoteSummary/${symbol}?modules=summaryDetail,defaultKeyStatistics`;
+    const res = await axios.get(url);
 
-  setCache(cacheKey, metrics, 15000);
+    const summary = res.data.quoteSummary.result[0];
 
-  return metrics;
+    const peRatio =
+      summary.summaryDetail.trailingPE?.raw ||
+      summary.defaultKeyStatistics.forwardPE?.raw ||
+      null;
+
+    const earnings =
+      summary.defaultKeyStatistics.trailingEps?.raw ||
+      summary.defaultKeyStatistics.forwardEps?.raw ||
+      null;
+
+    const metrics = { peRatio, earnings };
+
+    setCache(cacheKey, metrics, 15000);
+
+    return metrics;
+  } catch (error) {
+    console.error("Metrics fetch failed:", error.message);
+    return {
+      peRatio: null,
+      earnings: null,
+    };
+  }
 }
 
 module.exports = { getGoogleMetrics };
